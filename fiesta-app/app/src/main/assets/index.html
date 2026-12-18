@@ -508,6 +508,11 @@ body.tv { overflow: hidden; }
     <p>Premios del podio del bingo, del 1.er lugar hacia abajo. Gana la primera máquina que complete su cartón.</p>
     <textarea id="pBingo" aria-label="Premios del bingo" style="min-height:100px"></textarea>
     <label for="pBingoN">Figuras por cartón <select id="pBingoN" class="chip"><option value="3">3 (rápido)</option><option value="4">4</option><option value="5">5 (más largo)</option></select></label>
+    <div class="row">
+      <label for="pBingoPrint"><input id="pBingoPrint" type="checkbox"> Usar cartones impresos</label>
+      <label for="pBingoCards">Cartones <input id="pBingoCards" class="chip" type="number" min="4" max="60" style="width:90px"></label>
+    </div>
+    <p>Con cartones impresos, la app usa los mismos cartones del PDF (Cartón 01, 02...) en vez de uno por máquina. Usa el PDF de la misma cantidad de figuras.</p>
   </section>
   <section>
     <h3>La Esfera Rota</h3>
@@ -631,7 +636,7 @@ const DEF = {
   podium: ["$80.000", "$50.000", "$30.000"], revPer10: 1, bonusOn: false, bonus: "$20.000",
   ladder: ["$20.000", "$30.000", "$40.000", "$60.000", "$100.000"], safe: 2,
   esf: ["$20.000", "$30.000", "$40.000", "$50.000"], esfBase: 3,
-  bingo: ["$50.000", "$30.000", "$20.000"], bingoN: 4,
+  bingo: ["$50.000", "$30.000", "$20.000"], bingoN: 4, bingoPrint: false, bingoCards: 30,
   wheel: ["$20.000", "$30.000", "$20.000", "$50.000", "$20.000", "Gira otra vez", "$30.000", "$20.000", "$40.000", "Buena suerte para la próxima"],
   qPrize: "$20.000", qNeed: 3, qSec: 15, qCustom: [], qBase: true
 };
@@ -980,7 +985,7 @@ function machRender() {
   }
   $("machTotal").value = cfg.machines; machUI();
 }
-function machSave() { LS.set("fp2:cfg", cfg); machUI(); if (!RN.busy) rainRender(); if (!V.busy && !V.out.length) vStart(); if (!B.busy && !B.drawn.length) bNew(); saveState(); }
+function machSave() { LS.set("fp2:cfg", cfg); machUI(); if (!RN.busy) rainRender(); if (!V.busy && !V.out.length) vStart(); if (!B.busy && !B.drawn.length && !cfg.bingoPrint) bNew(); saveState(); }
 function openMach() { if (RN.busy || DU.busy || V.busy || B.busy) { toast("Espera a que termine la jugada."); return; } openMenu(false); machRender(); $("machPanel").hidden = false; }
 $("rMach").onclick = $("dMach").onclick = $("bMach").onclick = openMach;
 $("machClose").onclick = () => { $("machPanel").hidden = true; };
@@ -1001,12 +1006,29 @@ const SYM = [["🎄", "el árbol"], ["⭐", "la estrella"], ["🔔", "la campana
 const B = { cards: null, drawn: [], places: {}, busy: false };
 const bc = m => document.getElementById("bc" + m);
 const bHits = m => B.cards[m].filter(k => B.drawn.includes(k)).length;
+// Cartones impresos: serie fija por cantidad de figuras (misma semilla que el PDF), todos distintos
+function printedCards(n, count) {
+  let a = 2026 * 100 + n;
+  const rnd = () => { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
+  const out = [], seen = new Set();
+  while (out.length < count) {
+    const idx = [...Array(SYM.length).keys()];
+    for (let i = idx.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [idx[i], idx[j]] = [idx[j], idx[i]]; }
+    const c = idx.slice(0, n).sort((x, y) => x - y), key = c.join(",");
+    if (seen.has(key)) continue;
+    seen.add(key); out.push(c);
+  }
+  return out;
+}
+const bWho = m => cfg.bingoPrint ? "cartón " + String(m).padStart(2, "0") : "máquina " + m;
+const bWhoCap = m => cfg.bingoPrint ? "Cartón " + String(m).padStart(2, "0") : "Máquina " + m;
 function bNew() {
   B.cards = {}; B.drawn = []; B.places = {}; B.busy = false;
   const n = cfg.bingoN || 4;
-  activeList().forEach(m => { B.cards[m] = shuffle([...Array(SYM.length).keys()]).slice(0, n).sort((a, b) => a - b); });
+  if (cfg.bingoPrint) printedCards(n, cfg.bingoCards || 30).forEach((c, i) => { B.cards[i + 1] = c; });
+  else activeList().forEach(m => { B.cards[m] = shuffle([...Array(SYM.length).keys()]).slice(0, n).sort((a, b) => a - b); });
   $("bBall").textContent = "?"; $("bName").textContent = "¡A jugar!";
-  bRender(); bMsg(`Cada máquina tiene ${n} figuras. Cuando salgan todas las suyas: <em>¡Bingo!</em>`); bUI(); saveState();
+  bRender(); bMsg(`${cfg.bingoPrint ? "Cada cartón" : "Cada máquina"} tiene ${n} figuras. Cuando salgan todas las suyas: <em>¡Bingo!</em>`); bUI(); saveState();
 }
 function bMsg(h) { $("bMsg").innerHTML = h; }
 function bRender() {
@@ -1016,11 +1038,11 @@ function bRender() {
   g.innerHTML = "";
   ms.forEach(m => {
     const d = document.createElement("div"); d.className = "bcard"; d.id = "bc" + m;
-    d.innerHTML = `<b>${m}</b><div class="syms s${B.cards[m].length}">${B.cards[m].map(x => `<span data-s="${x}" class="${B.drawn.includes(x) ? "hit" : ""}">${SYM[x][0]}</span>`).join("")}</div>`;
+    d.innerHTML = `<b>${cfg.bingoPrint ? String(m).padStart(2, "0") : m}</b><div class="syms s${B.cards[m].length}">${B.cards[m].map(x => `<span data-s="${x}" class="${B.drawn.includes(x) ? "hit" : ""}">${SYM[x][0]}</span>`).join("")}</div>`;
     g.appendChild(d); bState(m);
   });
   $("bDrawn").innerHTML = B.drawn.map(x => `<span title="${SYM[x][1]}">${SYM[x][0]}</span>`).join("");
-  $("bPod").innerHTML = cfg.bingo.map((p, i) => { const w = Object.keys(B.places).find(m => B.places[m] === i + 1); return `<span class="${w ? "won" : ""}">${ORD[i] || i + 1 + "º"} ${w ? "· Máq. " + w : ""}<b>${p}</b></span>`; }).join("");
+  $("bPod").innerHTML = cfg.bingo.map((p, i) => { const w = Object.keys(B.places).find(m => B.places[m] === i + 1); return `<span class="${w ? "won" : ""}">${ORD[i] || i + 1 + "º"} ${w ? "· " + (cfg.bingoPrint ? "Cartón " + String(w).padStart(2, "0") : "Máq. " + w) : ""}<b>${p}</b></span>`; }).join("");
 }
 function bState(m) {
   const d = bc(m); if (!d) return;
@@ -1052,7 +1074,7 @@ async function bDraw() {
   const newWin = ms.filter(m => !B.places[m] && bHits(m) === B.cards[m].length);
   const near = ms.filter(m => !B.places[m] && B.cards[m].length - bHits(m) === 1);
   if (newWin.length) await bWinners(newWin);
-  else bMsg(near.length ? `¡A ${near.length === 1 ? "la máquina " + near[0] + " le falta" : near.length + " máquinas les falta"} <em>una figura</em>!` : `Salió ${SYM[x][1]}. ¡Sigue la tómbola!`);
+  else bMsg(near.length ? `¡${near.length === 1 ? "Al " + bWho(near[0]) + " le falta" : "A " + near.length + (cfg.bingoPrint ? " cartones" : " máquinas") + " les falta"} <em>una figura</em>!` : `Salió ${SYM[x][1]}. ¡Sigue la tómbola!`);
   B.busy = false; bUI(); saveState();
 }
 async function bWinners(list) {
@@ -1062,7 +1084,7 @@ async function bWinners(list) {
     if (place > cfg.bingo.length) { bMsg(`También completaron: <em>${pool.join(", ")}</em>, pero el podio ya está lleno.`); break; }
     let m = pool[0];
     if (pool.length > 1) {
-      bMsg(`¡${pool.length} máquinas hicieron bingo a la vez! Desempate...`);
+      bMsg(`¡${pool.length} ${cfg.bingoPrint ? "cartones" : "máquinas"} hicieron bingo a la vez! Desempate...`);
       m = pick(pool); let prev;
       for (let s = 0; s < 16; s++) { const c = s === 15 ? m : pick(pool); if (prev) bc(prev).style.outline = ""; bc(c).style.outline = "4px solid #fff"; prev = c; sfx.tick(); await wait(reduce ? 20 : 60 + Math.pow(s / 16, 3) * 300); }
       bc(m).style.outline = "";
@@ -1071,8 +1093,8 @@ async function bWinners(list) {
     B.places[m] = place; bState(m); bRender();
     const [x, y] = centerOf(bc(m)); burst(x, y, 70, .018);
     if (place === 1) { rain(90); sfx.big(); } else sfx.win();
-    bMsg(`¡Bingo de la máquina <em>${m}</em>!`); saveState();
-    await show(cfg.bingo[place - 1], { label: `¡Bingo! Máquina ${m} · ${ORD[place - 1]} lugar` });
+    bMsg(`¡Bingo del ${bWho(m).split(" ")[0]} <em>${bWho(m).split(" ")[1]}</em>!`); saveState();
+    await show(cfg.bingo[place - 1], { label: `¡Bingo! ${bWhoCap(m)} · ${ORD[place - 1]} lugar` });
   }
   if (Object.keys(B.places).length >= Math.min(cfg.bingo.length, Object.keys(B.cards).length)) bMsg("¡Podio completo! Toca <em>Nuevo bingo</em> para otra ronda.");
 }
@@ -1393,7 +1415,7 @@ function fill(c) {
   $("pPodium").value = c.podium.join("\n"); $("pRev").value = c.revPer10; $("pBonusOn").checked = !!c.bonusOn; $("pBonus").value = c.bonus;
   $("pDuelN").value = String(c.duelN); $("pDuelBox").value = c.duelBox; $("pDuelBomb").value = c.duelBomb; $("pDuelPrize").value = c.duelPrize;
   $("pRain").value = c.rain.join("\n"); $("pLadder").value = c.ladder.join("\n");
-  $("pBingo").value = (c.bingo || DEF.bingo).join("\n"); $("pBingoN").value = String(c.bingoN || 4);
+  $("pBingo").value = (c.bingo || DEF.bingo).join("\n"); $("pBingoN").value = String(c.bingoN || 4); $("pBingoPrint").checked = !!c.bingoPrint; $("pBingoCards").value = c.bingoCards || 30;
   $("pEsf").value = (c.esf || DEF.esf).join("\n"); $("pEsfBase").value = String(c.esfBase || 3); esfNote();
   safeOpts(c.ladder.length, c.safe); $("pWheel").value = c.wheel.join("\n");
   $("pQPrize").value = c.qPrize; $("pQNeed").value = String(c.qNeed || 3); $("pQSec").value = c.qSec; $("pQs").value = c.qCustom.join("\n"); $("pQBase").checked = !!c.qBase; qNote();
@@ -1419,8 +1441,9 @@ $("save").onclick = () => {
   if (es.length < 2) { toast("La Esfera Rota necesita al menos 2 niveles."); return; }
   const bg = lines("pBingo").slice(0, 6);
   if (!bg.length) { toast("El bingo necesita al menos 1 premio."); return; }
-  const oldBN = cfg.bingoN; cfg.bingo = bg; cfg.bingoN = Math.min(5, Math.max(3, +$("pBingoN").value || 4));
-  if (!B.busy && (!B.drawn.length || oldBN !== cfg.bingoN)) bNew(); else if (!B.busy) { bRender(); bUI(); }
+  const oldB = JSON.stringify([cfg.bingoN, cfg.bingoPrint, cfg.bingoCards]); cfg.bingo = bg; cfg.bingoN = Math.min(5, Math.max(3, +$("pBingoN").value || 4));
+  cfg.bingoPrint = $("pBingoPrint").checked; cfg.bingoCards = Math.min(60, Math.max(4, Math.round(+$("pBingoCards").value) || 30));
+  if (!B.busy && (!B.drawn.length || oldB !== JSON.stringify([cfg.bingoN, cfg.bingoPrint, cfg.bingoCards]))) bNew(); else if (!B.busy) { bRender(); bUI(); }
   cfg.esf = es; cfg.esfBase = Math.min(5, Math.max(2, +$("pEsfBase").value || 3));
   if (!rn.length) { toast("La Lluvia de Premios necesita al menos 1 premio."); return; }
   if (ld.length < 2) { toast("Mayor o Menor necesita al menos 2 niveles."); return; }
