@@ -135,6 +135,13 @@ h1 { font-family: var(--display); font-weight: 400; margin: 0; min-width: 0; lin
 .syms.s5 { grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 3px; }
 .bcards.k5 .bcard { grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 6px; padding: 5px 6px; }
 .bcards.k5 .bcard > b { min-width: 1.4em; text-align: center; }
+/* Cartón grande: 12 figuras en 3 filas de 4 */
+.syms.s12 { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 2px; }
+.bcards.k12 .bcard { grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 5px; padding: 4px 5px; }
+.bcards.k12 .bcard > b { min-width: 1.3em; text-align: center; font-size: clamp(.9rem, 2cqi, 1.4rem); }
+.bcards.k12 .syms span { font-size: clamp(.75rem, 1.55cqi, 1.2rem); border-radius: 5px; }
+.syms span.row { background: color-mix(in srgb, var(--good) 75%, transparent); }
+.bcard.linewin { border-color: var(--good); box-shadow: 0 0 0 2px var(--good); }
 .syms span { aspect-ratio: 1; border-radius: 8px; display: grid; place-items: center; font-size: clamp(.85rem, 2.2cqi, 1.45rem); line-height: 1; background: rgba(0,0,0,.25); filter: grayscale(.85) opacity(.55); transition: filter .3s, background .3s, transform .3s; }
 .syms span.hit { filter: none; background: color-mix(in srgb, var(--accent) 70%, transparent); transform: scale(1.06); }
 .bcard.near { border-color: var(--accent); box-shadow: 0 0 18px color-mix(in srgb, var(--accent) 55%, transparent); animation: nearPulse 1.2s ease-in-out infinite; }
@@ -160,7 +167,7 @@ h1 { font-family: var(--display); font-weight: 400; margin: 0; min-width: 0; lin
 .tv .ball { width: 150px; font-size: 4.2rem; }
 .tv .tombola { gap: 8px; }
 .tv .tombola .big { font-size: 30px; padding: 8px 22px; }
-@container (max-width: 720px) { .bcards { grid-template-columns: repeat(auto-fill, minmax(76px, 1fr)); } .bcards.k5 { grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); } }
+@container (max-width: 720px) { .bcards { grid-template-columns: repeat(auto-fill, minmax(76px, 1fr)); } .bcards.k5 { grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); } .bcards.k12 { grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); } }
 @media (max-width: 720px) { .bingo { grid-template-columns: 1fr; } .tombola { position: static; order: -1; } }
 
 .orn-row { display: grid; grid-template-columns: repeat(var(--n, 3), minmax(0, 1fr)); gap: clamp(8px, 2.4cqi, 26px); width: min(100%, calc(var(--n, 3) * 190px)); align-items: start; }
@@ -507,7 +514,12 @@ body.tv { overflow: hidden; }
     <h3>Bingo Navideño</h3>
     <p>Premios del podio del bingo, del 1.er lugar hacia abajo. Gana la primera máquina que complete su cartón.</p>
     <textarea id="pBingo" aria-label="Premios del bingo" style="min-height:100px"></textarea>
-    <label for="pBingoN">Figuras por cartón <select id="pBingoN" class="chip"><option value="3">3 (rápido)</option><option value="4">4</option><option value="5">5 (más largo)</option></select></label>
+    <label for="pBingoN">Figuras por cartón <select id="pBingoN" class="chip"><option value="3">3 (rápido)</option><option value="4">4</option><option value="5">5 (más largo)</option><option value="12">12 (cartón grande, escalera)</option></select></label>
+    <div class="row">
+      <label for="pBLine">Premio línea (cartón de 12) <input id="pBLine" class="chip" type="text" style="width:130px"></label>
+      <label for="pBFull">Premio cartón lleno <input id="pBFull" class="chip" type="text" style="width:130px"></label>
+    </div>
+    <p>Con 12 figuras se juega por escalera: primero gana quien complete una fila de 4 (línea) y luego quien complete las 12 (cartón lleno). La tómbola usa 24 figuras.</p>
     <div class="row">
       <label for="pBingoPrint"><input id="pBingoPrint" type="checkbox"> Usar cartones impresos</label>
       <label for="pBingoCards">Cartones <input id="pBingoCards" class="chip" type="number" min="4" max="60" style="width:90px"></label>
@@ -636,7 +648,7 @@ const DEF = {
   podium: ["$80.000", "$50.000", "$30.000"], revPer10: 1, bonusOn: false, bonus: "$20.000",
   ladder: ["$20.000", "$30.000", "$40.000", "$60.000", "$100.000"], safe: 2,
   esf: ["$20.000", "$30.000", "$40.000", "$50.000"], esfBase: 3,
-  bingo: ["$50.000", "$30.000", "$20.000"], bingoN: 4, bingoPrint: false, bingoCards: 30,
+  bingo: ["$50.000", "$30.000", "$20.000"], bingoN: 4, bingoPrint: false, bingoCards: 30, bingoLine: "$30.000", bingoFull: "$100.000",
   wheel: ["$20.000", "$30.000", "$20.000", "$50.000", "$20.000", "Gira otra vez", "$30.000", "$20.000", "$40.000", "Buena suerte para la próxima"],
   qPrize: "$20.000", qNeed: 3, qSec: 15, qCustom: [], qBase: true
 };
@@ -647,7 +659,7 @@ const LS = {
 let cfg = Object.assign(JSON.parse(JSON.stringify(DEF)), LS.get("fp2:cfg") || {});
 let game = LS.get("fp2:game") || "rain";
 let sound = true;
-function saveState() { LS.set("fp2:st", { bingo: B.cards ? { cards: B.cards, drawn: B.drawn, places: B.places, msg: $("bMsg").textContent } : null, vivo: V.total ? { list: V.list, alive: V.alive, out: V.out, places: V.places, total: V.total, revPlan: V.revPlan, msg: $("vMsg").textContent } : null, rain: { prizes: RN.prizes, open: RN.open, paid: RN.paid }, wheel: { spins: W.spins, paid: W.paid }, quiz: { order: Q.order, i: Q.i } }); }
+function saveState() { LS.set("fp2:st", { bingo: B.cards ? { cards: B.cards, drawn: B.drawn, places: B.places, line: B.line, full: B.full, k: bK(), msg: $("bMsg").textContent } : null, vivo: V.total ? { list: V.list, alive: V.alive, out: V.out, places: V.places, total: V.total, revPlan: V.revPlan, msg: $("vMsg").textContent } : null, rain: { prizes: RN.prizes, open: RN.open, paid: RN.paid }, wheel: { spins: W.spins, paid: W.paid }, quiz: { order: Q.order, i: Q.i } }); }
 
 /* ---------- Sonido ---------- */
 let ac, nbuf;
@@ -1002,8 +1014,15 @@ $("machTotal").addEventListener("change", () => {
 /* ===================== BINGO NAVIDEÑO ===================== */
 // Cada máquina marcada recibe un cartón con N figuras distintas de 12. Se sacan figuras; la primera que completa gana.
 const SYM = [["🎄", "el árbol"], ["⭐", "la estrella"], ["🔔", "la campana"], ["🎁", "el regalo"], ["🕯️", "la vela"], ["⛄", "el muñeco de nieve"],
-  ["🦌", "el reno"], ["🧦", "la media"], ["🎅", "Papá Noel"], ["❄️", "el copo de nieve"], ["🍪", "la galleta"], ["🍬", "el dulce"]];
-const B = { cards: null, drawn: [], places: {}, busy: false };
+  ["🦌", "el reno"], ["🧦", "la media"], ["🎅", "Papá Noel"], ["❄️", "el copo de nieve"], ["🍪", "la galleta"], ["🍬", "el dulce"],
+  // Solo para el cartón de 12 (la tómbola usa las 24)
+  ["🤶", "Mamá Noel"], ["🎀", "el moño"], ["🧣", "la bufanda"], ["🧤", "los guantes"], ["🍭", "la chupeta"], ["🛷", "el trineo"],
+  ["👼", "el ángel"], ["🧸", "el osito"], ["🥁", "el tambor"], ["🕊️", "la paloma"], ["🎶", "el villancico"], ["🎺", "la trompeta"]];
+const bK = () => cfg.bingoN || 4;
+const bPool = (k = bK()) => k === 12 ? 24 : 12;
+const salio = x => (/^los /.test(SYM[x][1]) ? "¡Salieron " : "¡Salió ") + SYM[x][1] + "!";
+const ROWS = [[0, 1, 2, 3], [4, 5, 6, 7], [8, 9, 10, 11]];
+const B = { cards: null, drawn: [], places: {}, line: null, full: null, busy: false };
 const bc = m => document.getElementById("bc" + m);
 const bHits = m => B.cards[m].filter(k => B.drawn.includes(k)).length;
 // Cartones impresos: serie fija por cantidad de figuras (misma semilla que el PDF), todos distintos
@@ -1012,9 +1031,9 @@ function printedCards(n, count) {
   const rnd = () => { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
   const out = [], seen = new Set();
   while (out.length < count) {
-    const idx = [...Array(SYM.length).keys()];
+    const idx = [...Array(bPool(n)).keys()];
     for (let i = idx.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [idx[i], idx[j]] = [idx[j], idx[i]]; }
-    const c = idx.slice(0, n).sort((x, y) => x - y), key = c.join(",");
+    const c = n === 12 ? idx.slice(0, n) : idx.slice(0, n).sort((x, y) => x - y), key = c.slice().sort((x, y) => x - y).join(",");
     if (seen.has(key)) continue;
     seen.add(key); out.push(c);
   }
@@ -1023,18 +1042,18 @@ function printedCards(n, count) {
 const bWho = m => cfg.bingoPrint ? "cartón " + String(m).padStart(2, "0") : "máquina " + m;
 const bWhoCap = m => cfg.bingoPrint ? "Cartón " + String(m).padStart(2, "0") : "Máquina " + m;
 function bNew() {
-  B.cards = {}; B.drawn = []; B.places = {}; B.busy = false;
-  const n = cfg.bingoN || 4;
+  B.cards = {}; B.drawn = []; B.places = {}; B.line = null; B.full = null; B.busy = false;
+  const n = bK();
   if (cfg.bingoPrint) printedCards(n, cfg.bingoCards || 30).forEach((c, i) => { B.cards[i + 1] = c; });
-  else activeList().forEach(m => { B.cards[m] = shuffle([...Array(SYM.length).keys()]).slice(0, n).sort((a, b) => a - b); });
+  else activeList().forEach(m => { const c = shuffle([...Array(bPool(n)).keys()]).slice(0, n); B.cards[m] = n === 12 ? c : c.sort((a, b) => a - b); });
   $("bBall").textContent = "?"; $("bName").textContent = "¡A jugar!";
-  bRender(); bMsg(`${cfg.bingoPrint ? "Cada cartón" : "Cada máquina"} tiene ${n} figuras. Cuando salgan todas las suyas: <em>¡Bingo!</em>`); bUI(); saveState();
+  bRender(); bMsg(n === 12 ? `Escalera: primero <em>línea</em> (una fila de 4) y luego <em>cartón lleno</em> (las 12).` : `${cfg.bingoPrint ? "Cada cartón" : "Cada máquina"} tiene ${n} figuras. Cuando salgan todas las suyas: <em>¡Bingo!</em>`); bUI(); saveState();
 }
 function bMsg(h) { $("bMsg").innerHTML = h; }
 function bRender() {
   const g = $("bCards"), ms = Object.keys(B.cards).map(Number).sort((a, b) => a - b), n = ms.length, k = cfg.bingoN || 4;
-  g.classList.toggle("k5", k === 5);
-  g.style.setProperty("--gc", k === 5 ? (n <= 4 ? Math.max(n, 1) : n <= 30 ? 4 : 5) : n <= 12 ? Math.min(6, Math.max(n, 1)) : n <= 30 ? 10 : 12);
+  g.classList.toggle("k5", k === 5); g.classList.toggle("k12", k === 12);
+  g.style.setProperty("--gc", k === 12 ? (n <= 6 ? Math.max(n, 1) : n <= 30 ? 6 : 8) : k === 5 ? (n <= 4 ? Math.max(n, 1) : n <= 30 ? 4 : 5) : n <= 12 ? Math.min(6, Math.max(n, 1)) : n <= 30 ? 10 : 12);
   g.innerHTML = "";
   ms.forEach(m => {
     const d = document.createElement("div"); d.className = "bcard"; d.id = "bc" + m;
@@ -1042,10 +1061,23 @@ function bRender() {
     g.appendChild(d); bState(m);
   });
   $("bDrawn").innerHTML = B.drawn.map(x => `<span title="${SYM[x][1]}">${SYM[x][0]}</span>`).join("");
+  const lbl = w => cfg.bingoPrint ? "Cartón " + String(w).padStart(2, "0") : "Máq. " + w;
+  if (k === 12) { $("bPod").innerHTML = `<span class="${B.line ? "won" : ""}">Línea ${B.line ? "· " + lbl(B.line) : ""}<b>${cfg.bingoLine}</b></span><span class="${B.full ? "won" : ""}">Lleno ${B.full ? "· " + lbl(B.full) : ""}<b>${cfg.bingoFull}</b></span>`; return; }
   $("bPod").innerHTML = cfg.bingo.map((p, i) => { const w = Object.keys(B.places).find(m => B.places[m] === i + 1); return `<span class="${w ? "won" : ""}">${ORD[i] || i + 1 + "º"} ${w ? "· " + (cfg.bingoPrint ? "Cartón " + String(w).padStart(2, "0") : "Máq. " + w) : ""}<b>${p}</b></span>`; }).join("");
 }
+const bRowDone = m => ROWS.filter(r => r.every(i => B.drawn.includes(B.cards[m][i])));
 function bState(m) {
   const d = bc(m); if (!d) return;
+  if (bK() === 12 && B.cards[m].length === 12) {
+    const left = 12 - bHits(m), rows = bRowDone(m), rowCells = new Set(rows.flat());
+    [...d.querySelectorAll(".syms span")].forEach((sp, i) => sp.classList.toggle("row", rowCells.has(i)));
+    const nearLine = !B.line && ROWS.some(r => r.filter(i => B.drawn.includes(B.cards[m][i])).length === 3);
+    d.classList.toggle("near", B.full !== m && (B.line ? left === 1 : nearLine));
+    d.classList.toggle("done", B.full === m); d.classList.toggle("linewin", B.line === m);
+    d.querySelector(".place")?.remove();
+    if (B.full === m || B.line === m) d.insertAdjacentHTML("beforeend", `<span class="place">${B.full === m ? "Lleno" : "Línea"}</span>`);
+    return;
+  }
   const left = B.cards[m].length - bHits(m);
   d.classList.toggle("near", left === 1 && !B.places[m]);
   d.classList.toggle("done", !!B.places[m]);
@@ -1053,17 +1085,17 @@ function bState(m) {
   if (B.places[m]) d.insertAdjacentHTML("beforeend", `<span class="place">${ORD[B.places[m] - 1] || B.places[m] + "º"}</span>`);
 }
 function bUI() {
-  const full = Object.keys(B.places).length >= Math.min(cfg.bingo.length, Object.keys(B.cards || {}).length);
-  $("bDraw").disabled = B.busy || full || B.drawn.length >= SYM.length || !Object.keys(B.cards || {}).length;
+  const full = bK() === 12 ? !!B.full : Object.keys(B.places).length >= Math.min(cfg.bingo.length, Object.keys(B.cards || {}).length);
+  $("bDraw").disabled = B.busy || full || B.drawn.length >= bPool() || !Object.keys(B.cards || {}).length;
 }
 async function bDraw() {
   if (B.busy) return;
   B.busy = true; bUI();
-  const left = [...Array(SYM.length).keys()].filter(k => !B.drawn.includes(k)), x = pick(left);
+  const left = [...Array(bPool()).keys()].filter(k => !B.drawn.includes(k)), x = pick(left);
   const ball = $("bBall"); ball.classList.add("spin"); $("bName").textContent = "...";
   for (let i = 0; i < 16; i++) { ball.textContent = SYM[pick(left)][0]; sfx.tick(); await wait(reduce ? 20 : 50 + Math.pow(i / 16, 3) * 260); }
   ball.classList.remove("spin"); ball.textContent = SYM[x][0];
-  $("bName").textContent = "¡Salió " + SYM[x][1] + "!"; sfx.ding(); if (cfg.skin === "nav") bells();
+  $("bName").textContent = salio(x); sfx.ding(); if (cfg.skin === "nav") bells();
   B.drawn.push(x);
   $("bDrawn").insertAdjacentHTML("beforeend", `<span title="${SYM[x][1]}">${SYM[x][0]}</span>`);
   // Marca la figura en todos los cartones
@@ -1071,11 +1103,46 @@ async function bDraw() {
   ms.forEach(m => { if (B.cards[m].includes(x)) { const sp = bc(m).querySelector(`[data-s="${x}"]`); sp.classList.add("hit"); } bState(m); });
   saveState();
   await wait(reduce ? 200 : 900);
+  if (bK() === 12) { await bStep12(ms, x); B.busy = false; bUI(); saveState(); return; }
   const newWin = ms.filter(m => !B.places[m] && bHits(m) === B.cards[m].length);
   const near = ms.filter(m => !B.places[m] && B.cards[m].length - bHits(m) === 1);
   if (newWin.length) await bWinners(newWin);
   else bMsg(near.length ? `¡${near.length === 1 ? "Al " + bWho(near[0]) + " le falta" : "A " + near.length + (cfg.bingoPrint ? " cartones" : " máquinas") + " les falta"} <em>una figura</em>!` : `Salió ${SYM[x][1]}. ¡Sigue la tómbola!`);
   B.busy = false; bUI(); saveState();
+}
+async function bTie(pool, what) {
+  if (pool.length === 1) return pool[0];
+  bMsg(`¡${pool.length} ${cfg.bingoPrint ? "cartones" : "máquinas"} hicieron ${what} a la vez! Desempate...`);
+  const m = pick(pool); let prev;
+  for (let s = 0; s < 16; s++) { const c = s === 15 ? m : pick(pool); if (prev) bc(prev).style.outline = ""; bc(c).style.outline = "4px solid #fff"; prev = c; sfx.tick(); await wait(reduce ? 20 : 60 + Math.pow(s / 16, 3) * 300); }
+  bc(m).style.outline = "";
+  return m;
+}
+// Escalera del cartón de 12: primero línea, después cartón lleno
+async function bStep12(ms, x) {
+  if (!B.line) {
+    const lw = ms.filter(m => bRowDone(m).length);
+    if (lw.length) {
+      const m = await bTie(lw, "línea");
+      B.line = m; bRender(); const [cx_, cy_] = centerOf(bc(m)); burst(cx_, cy_, 60, .016); sfx.win();
+      bMsg(`¡Línea del ${bWho(m)}! Ahora vamos por el <em>cartón lleno</em>.`); saveState();
+      await show(cfg.bingoLine, { label: `¡Línea! ${bWhoCap(m)}` });
+    }
+  }
+  if (!B.full) {
+    const fw = ms.filter(m => bHits(m) === 12);
+    if (fw.length) {
+      const m = await bTie(fw, "cartón lleno");
+      B.full = m; bRender(); const [cx_, cy_] = centerOf(bc(m)); burst(cx_, cy_, 80, .02); rain(100); sfx.big();
+      bMsg(`¡Cartón lleno del ${bWho(m)}! Toca <em>Nuevo bingo</em> para otra ronda.`); saveState();
+      await show(cfg.bingoFull, { label: `¡Cartón lleno! ${bWhoCap(m)}` });
+      return;
+    }
+  }
+  const near = ms.filter(m => bc(m) && bc(m).classList.contains("near"));
+  if (B.line && near.length) bMsg(`¡${near.length === 1 ? "Al " + bWho(near[0]) + " le falta" : "A " + near.length + (cfg.bingoPrint ? " cartones" : " máquinas") + " les falta"} <em>una figura</em> para el cartón lleno!`);
+  else if (!B.line && near.length) bMsg(`¡${near.length} ${near.length === 1 ? (cfg.bingoPrint ? "cartón está" : "máquina está") : (cfg.bingoPrint ? "cartones están" : "máquinas están")} a una figura de hacer <em>línea</em>!`);
+  else if (!B.line || !B.full) bMsg(`${salio(x)} ¡Sigue la tómbola!`);
 }
 async function bWinners(list) {
   let pool = list.slice();
@@ -1415,7 +1482,7 @@ function fill(c) {
   $("pPodium").value = c.podium.join("\n"); $("pRev").value = c.revPer10; $("pBonusOn").checked = !!c.bonusOn; $("pBonus").value = c.bonus;
   $("pDuelN").value = String(c.duelN); $("pDuelBox").value = c.duelBox; $("pDuelBomb").value = c.duelBomb; $("pDuelPrize").value = c.duelPrize;
   $("pRain").value = c.rain.join("\n"); $("pLadder").value = c.ladder.join("\n");
-  $("pBingo").value = (c.bingo || DEF.bingo).join("\n"); $("pBingoN").value = String(c.bingoN || 4); $("pBingoPrint").checked = !!c.bingoPrint; $("pBingoCards").value = c.bingoCards || 30;
+  $("pBingo").value = (c.bingo || DEF.bingo).join("\n"); $("pBingoN").value = String(c.bingoN || 4); $("pBLine").value = c.bingoLine || DEF.bingoLine; $("pBFull").value = c.bingoFull || DEF.bingoFull; $("pBingoPrint").checked = !!c.bingoPrint; $("pBingoCards").value = c.bingoCards || 30;
   $("pEsf").value = (c.esf || DEF.esf).join("\n"); $("pEsfBase").value = String(c.esfBase || 3); esfNote();
   safeOpts(c.ladder.length, c.safe); $("pWheel").value = c.wheel.join("\n");
   $("pQPrize").value = c.qPrize; $("pQNeed").value = String(c.qNeed || 3); $("pQSec").value = c.qSec; $("pQs").value = c.qCustom.join("\n"); $("pQBase").checked = !!c.qBase; qNote();
@@ -1441,7 +1508,8 @@ $("save").onclick = () => {
   if (es.length < 2) { toast("La Esfera Rota necesita al menos 2 niveles."); return; }
   const bg = lines("pBingo").slice(0, 6);
   if (!bg.length) { toast("El bingo necesita al menos 1 premio."); return; }
-  const oldB = JSON.stringify([cfg.bingoN, cfg.bingoPrint, cfg.bingoCards]); cfg.bingo = bg; cfg.bingoN = Math.min(5, Math.max(3, +$("pBingoN").value || 4));
+  const oldB = JSON.stringify([cfg.bingoN, cfg.bingoPrint, cfg.bingoCards]); cfg.bingo = bg; cfg.bingoN = [3, 4, 5, 12].includes(+$("pBingoN").value) ? +$("pBingoN").value : 4;
+  cfg.bingoLine = $("pBLine").value.trim() || DEF.bingoLine; cfg.bingoFull = $("pBFull").value.trim() || DEF.bingoFull;
   cfg.bingoPrint = $("pBingoPrint").checked; cfg.bingoCards = Math.min(60, Math.max(4, Math.round(+$("pBingoCards").value) || 30));
   if (!B.busy && (!B.drawn.length || oldB !== JSON.stringify([cfg.bingoN, cfg.bingoPrint, cfg.bingoCards]))) bNew(); else if (!B.busy) { bRender(); bUI(); }
   cfg.esf = es; cfg.esfBase = Math.min(5, Math.max(2, +$("pEsfBase").value || 3));
@@ -1494,7 +1562,7 @@ $("lights").innerHTML = "<i></i>".repeat(28);
 const st = LS.get("fp2:st") || {};
 if (st.rain && st.rain.prizes && !Array.isArray(st.rain.prizes) && Object.keys(st.rain.prizes).length) { RN.prizes = st.rain.prizes; RN.open = st.rain.open || {}; RN.paid = st.rain.paid || 0; rainRender(); $("rStatus").innerHTML = "Juegan las máquinas marcadas. <em>¡La que salga, gana!</em>"; } else rainNew();
 duelReset(); machUI();
-if (st.bingo && st.bingo.cards && Object.keys(st.bingo.cards).length) { Object.assign(B, { cards: st.bingo.cards, drawn: st.bingo.drawn || [], places: st.bingo.places || {}, busy: false }); bRender(); $("bMsg").textContent = st.bingo.msg || ""; bUI(); const lx = B.drawn[B.drawn.length - 1]; if (lx !== undefined) { $("bBall").textContent = SYM[lx][0]; $("bName").textContent = "Salió " + SYM[lx][1]; } } else bNew();
+if (st.bingo && st.bingo.cards && Object.keys(st.bingo.cards).length) { Object.assign(B, { cards: st.bingo.cards, drawn: st.bingo.drawn || [], places: st.bingo.places || {}, line: st.bingo.line || null, full: st.bingo.full || null, busy: false }); bRender(); $("bMsg").textContent = st.bingo.msg || ""; bUI(); const lx = B.drawn[B.drawn.length - 1]; if (lx !== undefined) { $("bBall").textContent = SYM[lx][0]; $("bName").textContent = salio(lx); } } else bNew();
 if (st.vivo && Array.isArray(st.vivo.alive) && st.vivo.total) { Object.assign(V, st.vivo, { busy: false }); vRender(); vMsg(st.vivo.msg || ""); vUI(); } else vStart();
 if (st.wheel) { W.spins = st.wheel.spins || 0; W.paid = st.wheel.paid || 0; }
 if (st.quiz && Array.isArray(st.quiz.order)) { Q.order = st.quiz.order; Q.i = st.quiz.i ?? -1; }
